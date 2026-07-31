@@ -1,0 +1,38 @@
+{
+	"schemaVersion": 1,
+	"id": "chromatic_tomes",
+	"version": "${version}",
+	"name": "Chromatic Tomes",
+	"description": "Makes enchanted books recognizable at a glance.",
+	"authors": [
+		"SickyDucky"
+	],
+	"contact": {
+		"homepage": "https://github.com/SickyDucky/ChromaticTomes",
+		"sources": "https://github.com/SickyDucky/ChromaticTomes"
+	},
+	"license": "MIT",
+	"icon": "assets/chromatic_tomes/icon.png",
+	"environment": "*",
+	"entrypoints": {
+		"main": [
+    "io.github.sickyducky.chromatictomes.ChromaticTomes"
+],
+"client": [
+    "io.github.sickyducky.chromatictomes.client.ChromaticTomesClient"
+]
+	},
+	"mixins": [
+		"chromatic_tomes.mixins.json",
+		{
+			"config": "chromatic_tomes.client.mixins.json",
+			"environment": "client"
+		}
+	],
+	"depends": {
+		"fabricloader": ">=0.19.3",
+		"minecraft": "~26.2",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}
