@@ -1,11 +1,82 @@
 package io.github.sickyducky.chromatictomes.util;
 
+import java.util.ArrayList;
+import java.util.List;
+
+import net.minecraft.core.Holder;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.ItemEnchantments;
+
 /**
- * Analyzes enchanted books to identify the enchantments they contain.
+ * Analyzes enchanted books without touching rendering or texture logic.
  *
- * <p>This class will provide the logic needed to inspect book contents and
- * extract the data required for texture decisions.</p>
+ * <p>This class exposes a small, reusable analysis API that can be consumed by
+ * future texture-selection or registry code.</p>
  */
 public final class EnchantmentAnalyzer {
-    // TODO: Implement enchantment inspection and result normalization.
+    private EnchantmentAnalyzer() {
+    }
+
+    /**
+     * Determines whether the provided stack represents an enchanted book.
+     *
+     * @param stack the stack to inspect
+     * @return {@code true} when the stack is an enchanted book item
+     */
+    public static boolean isEnchantedBook(ItemStack stack) {
+        return stack != null && !stack.isEmpty() && stack.getItem() == Items.ENCHANTED_BOOK;
+    }
+
+    /**
+     * Analyzes an item stack and extracts enchantment data when it is an enchanted book.
+     *
+     * @param stack the stack to inspect
+     * @return an analysis result that can be used by later systems
+     */
+    public static AnalysisResult analyze(ItemStack stack) {
+        if (!isEnchantedBook(stack)) {
+            return AnalysisResult.notEnchantedBook();
+        }
+
+        ItemEnchantments enchantments = stack.getEnchantments();
+        List<EnchantmentInfo> analyzedEnchantments = new ArrayList<>();
+
+        for (var entry : enchantments.entrySet()) {
+            analyzedEnchantments.add(new EnchantmentInfo(
+                extractEnchantmentId(entry.getKey()),
+                entry.getIntValue()
+            ));
+        }
+
+        return new AnalysisResult(true, List.copyOf(analyzedEnchantments));
+    }
+
+    private static String extractEnchantmentId(Holder<Enchantment> holder) {
+        return holder.unwrapKey()
+            .map(key -> key.identifier().toString())
+            .orElse("unknown");
+    }
+
+    /**
+     * A lightweight representation of a single enchantment analysis result.
+     *
+     * @param id the enchantment identifier
+     * @param level the enchantment level
+     */
+    public record EnchantmentInfo(String id, int level) {
+    }
+
+    /**
+     * The full analysis result for an item stack.
+     *
+     * @param enchantedBook whether the analyzed stack is an enchanted book
+     * @param enchantments the extracted enchantment data
+     */
+    public record AnalysisResult(boolean enchantedBook, List<EnchantmentInfo> enchantments) {
+        public static AnalysisResult notEnchantedBook() {
+            return new AnalysisResult(false, List.of());
+        }
+    }
 }
