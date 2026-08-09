@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantment;
@@ -40,7 +41,9 @@ public final class EnchantmentAnalyzer {
             return AnalysisResult.notEnchantedBook();
         }
 
-        ItemEnchantments enchantments = stack.getEnchantments();
+        ItemEnchantments enchantments = stack.getItem() == Items.ENCHANTED_BOOK
+            ? stack.getOrDefault(DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY)
+            : stack.getEnchantments();
         List<EnchantmentInfo> analyzedEnchantments = new ArrayList<>();
 
         for (var entry : enchantments.entrySet()) {
