@@ -5,6 +5,7 @@ import java.util.List;
 
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.tags.EnchantmentTags;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantment;
@@ -45,15 +46,19 @@ public final class EnchantmentAnalyzer {
             ? stack.getOrDefault(DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY)
             : stack.getEnchantments();
         List<EnchantmentInfo> analyzedEnchantments = new ArrayList<>();
+        boolean hasCurse = false;
 
         for (var entry : enchantments.entrySet()) {
             analyzedEnchantments.add(new EnchantmentInfo(
                 extractEnchantmentId(entry.getKey()),
                 entry.getIntValue()
             ));
+            if (!hasCurse && entry.getKey().is(EnchantmentTags.CURSE)) {
+                hasCurse = true;
+            }
         }
 
-        return new AnalysisResult(true, List.copyOf(analyzedEnchantments));
+        return new AnalysisResult(true, List.copyOf(analyzedEnchantments), hasCurse);
     }
 
     private static String extractEnchantmentId(Holder<Enchantment> holder) {
@@ -76,10 +81,11 @@ public final class EnchantmentAnalyzer {
      *
      * @param enchantedBook whether the analyzed stack is an enchanted book
      * @param enchantments the extracted enchantment data
+     * @param curse whether the analyzed enchanted book contains at least one curse enchantment
      */
-    public record AnalysisResult(boolean enchantedBook, List<EnchantmentInfo> enchantments) {
+    public record AnalysisResult(boolean enchantedBook, List<EnchantmentInfo> enchantments, boolean curse) {
         public static AnalysisResult notEnchantedBook() {
-            return new AnalysisResult(false, List.of());
+            return new AnalysisResult(false, List.of(), false);
         }
 
         /**
