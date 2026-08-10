@@ -2,6 +2,7 @@ package io.github.sickyducky.chromatictomes.util;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
@@ -103,6 +104,34 @@ public final class EnchantmentAnalyzer {
                 }
             }
             return maxLevel;
+        }
+
+        public Optional<ThicknessCategory> thicknessCategory() {
+            int level = highestEnchantmentLevel();
+            if (level == 0) {
+                return Optional.empty();
+            }
+            return Optional.of(ThicknessCategory.fromLevel(level));
+        }
+    }
+
+    public enum ThicknessCategory {
+        LEVEL_1,
+        LEVEL_2,
+        LEVEL_3,
+        LEVEL_4,
+        LEVEL_5,
+        EXTREME;
+
+        public static ThicknessCategory fromLevel(int level) {
+            return switch (level) {
+                case 1 -> LEVEL_1;
+                case 2 -> LEVEL_2;
+                case 3 -> LEVEL_3;
+                case 4 -> LEVEL_4;
+                case 5 -> LEVEL_5;
+                default -> EXTREME;
+            };
         }
     }
 }
