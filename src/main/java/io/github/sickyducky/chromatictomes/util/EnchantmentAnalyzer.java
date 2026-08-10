@@ -81,5 +81,22 @@ public final class EnchantmentAnalyzer {
         public static AnalysisResult notEnchantedBook() {
             return new AnalysisResult(false, List.of());
         }
+
+        /**
+         * Returns the highest enchantment level present on the book.
+         *
+         * <p>Levels above the vanilla max are preserved exactly.</p>
+         *
+         * @return the maximum enchantment level, or {@code 0} when no enchantments are present
+         */
+        public int highestEnchantmentLevel() {
+            int maxLevel = 0;
+            for (EnchantmentInfo enchantment : enchantments) {
+                if (enchantment.level() > maxLevel) {
+                    maxLevel = enchantment.level();
+                }
+            }
+            return maxLevel;
+        }
     }
 }
