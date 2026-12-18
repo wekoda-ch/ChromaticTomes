@@ -10,6 +10,7 @@ import org.slf4j.LoggerFactory;
 import io.github.sickyducky.chromatictomes.ChromaticTomes;
 import net.fabricmc.fabric.api.client.model.loading.v1.ModelLoadingPlugin;
 import net.fabricmc.fabric.api.client.model.loading.v1.ModelModifier;
+import net.minecraft.client.renderer.item.ClientItem;
 import net.minecraft.client.renderer.item.CuboidItemModelWrapper;
 import net.minecraft.client.renderer.item.ItemModel;
 import net.minecraft.client.renderer.item.RangeSelectItemModel;
@@ -39,7 +40,28 @@ public final class ModdedBookModels implements ModelLoadingPlugin {
 
     @Override
     public void initialize(Context context) {
+        context.modifyItemModelOnLoad().register(ModdedBookModels::wrapVanillaBook);
         context.modifyItemModelBeforeBake().register(ModdedBookModels::wrapIfVanillaBookTexture);
+    }
+
+    /**
+     * Makes sure {@code minecraft:enchanted_book} always uses Chromatic Tomes
+     * covers, even when another mod or resource pack replaces
+     * {@code assets/minecraft/items/enchanted_book.json} after ours (Enchantments
+     * Encore does). Whatever item model is loaded becomes the fallback, so books
+     * without a color keep that look. Done on load, so our tier models are
+     * always resolved.
+     */
+    private static ClientItem wrapVanillaBook(ClientItem item, ModelModifier.OnLoadItem.Context context) {
+        if (!VANILLA_BOOK_ITEM.equals(context.itemId()) || isChromaticBook(item.model())) {
+            return item;
+        }
+        LOGGER.info("[Chromatic Tomes] The enchanted_book item model was replaced by another mod or resource pack; applying Chromatic Tomes covers on top of it");
+        return new ClientItem(chromaticBook(item.model()), item.properties(), item.registrySwapper());
+    }
+
+    private static boolean isChromaticBook(ItemModel.Unbaked model) {
+        return model instanceof RangeSelectItemModel.Unbaked range && range.property() instanceof BookTierProperty;
     }
 
     private static ItemModel.Unbaked wrapIfVanillaBookTexture(ItemModel.Unbaked model, ModelModifier.BeforeBakeItem.Context context) {
