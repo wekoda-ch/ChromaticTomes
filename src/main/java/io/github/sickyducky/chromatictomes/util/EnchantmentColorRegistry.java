@@ -15,8 +15,10 @@ public final class EnchantmentColorRegistry {
     private final Map<String, Integer> colors = new HashMap<>();
 
     public EnchantmentColorRegistry() {
-        // Single default/test mapping for early verification.
+        // Small temporary test mapping set for validation during development.
         colors.put("minecraft:sharpness", 0xFF0000);
+        colors.put("minecraft:protection", 0x00FF00);
+        colors.put("minecraft:efficiency", 0x0000FF);
     }
 
     public OptionalInt getColorForEnchantment(String enchantmentId) {
