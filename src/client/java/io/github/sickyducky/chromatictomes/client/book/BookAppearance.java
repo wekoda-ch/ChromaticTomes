@@ -21,9 +21,15 @@ public final class BookAppearance {
     public static final int VANILLA_TIER = 0;
 
     private static final BookAnalysisCache ANALYSIS_CACHE = new BookAnalysisCache();
-    private static final BookColorResolver COLOR_RESOLVER = new BookColorResolver(new EnchantmentColorRegistry());
+    private static final EnchantmentColorRegistry COLOR_REGISTRY = new EnchantmentColorRegistry();
+    private static final BookColorResolver COLOR_RESOLVER = new BookColorResolver(COLOR_REGISTRY);
 
     private BookAppearance() {
+    }
+
+    /** The shared color registry used for every book; call {@link #clearCache()} after changing it. */
+    public static EnchantmentColorRegistry colorRegistry() {
+        return COLOR_REGISTRY;
     }
 
     /**
