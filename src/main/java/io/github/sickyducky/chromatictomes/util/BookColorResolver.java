@@ -33,9 +33,8 @@ public final class BookColorResolver {
             return OptionalInt.of(configuredColors.get(0));
         }
 
-        int mixedColor = OklabColorMixer.mixColors(
-            configuredColors.stream().mapToInt(Integer::intValue).toArray()
-        );
-        return OptionalInt.of(mixedColor);
+        // Similar colors are grouped into families first, so three greens do
+        // not drown out one red (see ColorFamilyMixer).
+        return OptionalInt.of(ColorFamilyMixer.mix(configuredColors));
     }
 }
