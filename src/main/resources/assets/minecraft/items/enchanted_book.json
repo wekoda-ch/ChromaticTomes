@@ -1,0 +1,84 @@
+{
+	"model": {
+		"type": "minecraft:range_dispatch",
+		"property": "chromatic_tomes:book_tier",
+		"entries": [
+			{
+				"threshold": 1,
+				"model": {
+					"type": "minecraft:model",
+					"model": "chromatic_tomes:item/enchanted_book_i",
+					"tints": [
+						{
+							"type": "chromatic_tomes:enchantment_color"
+						}
+					]
+				}
+			},
+			{
+				"threshold": 2,
+				"model": {
+					"type": "minecraft:model",
+					"model": "chromatic_tomes:item/enchanted_book_ii",
+					"tints": [
+						{
+							"type": "chromatic_tomes:enchantment_color"
+						}
+					]
+				}
+			},
+			{
+				"threshold": 3,
+				"model": {
+					"type": "minecraft:model",
+					"model": "chromatic_tomes:item/enchanted_book_iii",
+					"tints": [
+						{
+							"type": "chromatic_tomes:enchantment_color"
+						}
+					]
+				}
+			},
+			{
+				"threshold": 4,
+				"model": {
+					"type": "minecraft:model",
+					"model": "chromatic_tomes:item/enchanted_book_iv",
+					"tints": [
+						{
+							"type": "chromatic_tomes:enchantment_color"
+						}
+					]
+				}
+			},
+			{
+				"threshold": 5,
+				"model": {
+					"type": "minecraft:model",
+					"model": "chromatic_tomes:item/enchanted_book_v",
+					"tints": [
+						{
+							"type": "chromatic_tomes:enchantment_color"
+						}
+					]
+				}
+			},
+			{
+				"threshold": 6,
+				"model": {
+					"type": "minecraft:model",
+					"model": "chromatic_tomes:item/enchanted_book_vi",
+					"tints": [
+						{
+							"type": "chromatic_tomes:enchantment_color"
+						}
+					]
+				}
+			}
+		],
+		"fallback": {
+			"type": "minecraft:model",
+			"model": "minecraft:item/enchanted_book"
+		}
+	}
+}

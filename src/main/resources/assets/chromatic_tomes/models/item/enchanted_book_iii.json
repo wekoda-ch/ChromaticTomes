@@ -1,0 +1,7 @@
+{
+	"parent": "minecraft:item/generated",
+	"textures": {
+		"layer0": "chromatic_tomes:item/enchanted_book_cover_iii",
+		"layer1": "chromatic_tomes:item/enchanted_book_pages_iii"
+	}
+}

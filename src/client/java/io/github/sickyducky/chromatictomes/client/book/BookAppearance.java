@@ -1,0 +1,62 @@
+package io.github.sickyducky.chromatictomes.client.book;
+
+import java.util.OptionalInt;
+
+import io.github.sickyducky.chromatictomes.util.BookAnalysisCache;
+import io.github.sickyducky.chromatictomes.util.BookColorResolver;
+import io.github.sickyducky.chromatictomes.util.EnchantmentAnalyzer;
+import io.github.sickyducky.chromatictomes.util.EnchantmentColorRegistry;
+import net.minecraft.util.ARGB;
+import net.minecraft.world.item.ItemStack;
+
+/**
+ * Client-side entry point used by the item model system to decide how an
+ * enchanted book looks.
+ *
+ * <p>It only delegates to the existing analysis and color logic, so the
+ * rendering side never analyzes enchantments itself.</p>
+ */
+public final class BookAppearance {
+    /** Tier returned when the vanilla book must be used. */
+    public static final int VANILLA_TIER = 0;
+
+    private static final BookAnalysisCache ANALYSIS_CACHE = new BookAnalysisCache();
+    private static final BookColorResolver COLOR_RESOLVER = new BookColorResolver(new EnchantmentColorRegistry());
+
+    private BookAppearance() {
+    }
+
+    /**
+     * Returns the book tier (1 to 6, from the highest enchantment level), or
+     * {@link #VANILLA_TIER} when no custom appearance applies.
+     */
+    public static int tier(ItemStack stack) {
+        if (!EnchantmentAnalyzer.isEnchantedBook(stack)) {
+            return VANILLA_TIER;
+        }
+        EnchantmentAnalyzer.AnalysisResult analysis = ANALYSIS_CACHE.getAnalysis(stack);
+        if (COLOR_RESOLVER.resolveColor(analysis).isEmpty()) {
+            return VANILLA_TIER;
+        }
+        return analysis.thicknessCategory()
+            .map(category -> category.ordinal() + 1)
+            .orElse(VANILLA_TIER);
+    }
+
+    /**
+     * Returns the opaque ARGB cover color for the stack, or white (no tint)
+     * when no color is configured.
+     */
+    public static int coverColor(ItemStack stack) {
+        if (!EnchantmentAnalyzer.isEnchantedBook(stack)) {
+            return -1;
+        }
+        OptionalInt color = COLOR_RESOLVER.resolveColor(ANALYSIS_CACHE.getAnalysis(stack));
+        return color.isPresent() ? ARGB.opaque(color.getAsInt()) : -1;
+    }
+
+    /** Clears cached analyses, for example after a resource reload. */
+    public static void clearCache() {
+        ANALYSIS_CACHE.clear();
+    }
+}
