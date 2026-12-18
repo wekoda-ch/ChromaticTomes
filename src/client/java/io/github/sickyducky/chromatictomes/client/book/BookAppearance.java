@@ -7,8 +7,11 @@ import io.github.sickyducky.chromatictomes.util.BookAnalysisCache;
 import io.github.sickyducky.chromatictomes.util.BookColorResolver;
 import io.github.sickyducky.chromatictomes.util.EnchantmentAnalyzer;
 import io.github.sickyducky.chromatictomes.util.EnchantmentColorRegistry;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.util.ARGB;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 /**
  * Client-side entry point used by the item model system to decide how an
@@ -38,7 +41,7 @@ public final class BookAppearance {
      * {@link #VANILLA_TIER} when no custom appearance applies.
      */
     public static int tier(ItemStack stack) {
-        if (!EnchantmentAnalyzer.isEnchantedBook(stack)) {
+        if (!isBookItem(stack)) {
             return VANILLA_TIER;
         }
         EnchantmentAnalyzer.AnalysisResult analysis = analysis(stack);
@@ -55,11 +58,29 @@ public final class BookAppearance {
      * when no color is configured.
      */
     public static int coverColor(ItemStack stack) {
-        if (!EnchantmentAnalyzer.isEnchantedBook(stack)) {
+        if (!isBookItem(stack)) {
             return -1;
         }
         OptionalInt color = COLOR_RESOLVER.resolveColor(analysis(stack));
         return color.isPresent() ? ARGB.opaque(color.getAsInt()) : -1;
+    }
+
+    /**
+     * Every item model is wrapped (see {@link ModdedBookModels}), so this is
+     * called for every rendered item: keep it cheap. Only the vanilla enchanted
+     * book and detected modded books that store enchantments qualify.
+     */
+    private static boolean isBookItem(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) {
+            return false;
+        }
+        if (stack.getItem() == Items.ENCHANTED_BOOK) {
+            return true;
+        }
+        return ModdedBookModels.hasModdedBookItems()
+            && stack.has(DataComponents.STORED_ENCHANTMENTS)
+            && ModdedBookModels.isModdedBookItem(BuiltInRegistries.ITEM.getKey(stack.getItem()))
+            && EnchantmentAnalyzer.isEnchantedBook(stack);
     }
 
     /**
