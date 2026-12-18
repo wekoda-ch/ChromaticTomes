@@ -1,11 +1,13 @@
 package io.github.sickyducky.chromatictomes.util;
 
 import java.util.Collections;
-import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.OptionalInt;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * A simple registry that maps enchantment identifiers to base RGB colors.
@@ -84,12 +86,62 @@ public final class EnchantmentColorRegistry {
         map.put("minecraft:" + path, rgb);
     }
 
-    private final Map<String, Integer> colors = new HashMap<>(DEFAULT_COLORS);
+    /** Default colors plus user overrides. */
+    private final Map<String, Integer> colors = new ConcurrentHashMap<>(DEFAULT_COLORS);
+    /** Generated colors for enchantments without a default (usually from other mods). */
+    private final Map<String, Integer> autoColors = new ConcurrentHashMap<>();
 
     public OptionalInt getColorForEnchantment(String enchantmentId) {
         Objects.requireNonNull(enchantmentId, "enchantmentId");
         Integer color = colors.get(enchantmentId);
+        if (color == null) {
+            color = autoColors.get(enchantmentId);
+        }
         return color == null ? OptionalInt.empty() : OptionalInt.of(color);
+    }
+
+    /**
+     * Returns the color an enchantment goes back to on reset: its built-in
+     * default, else its auto color.
+     */
+    public OptionalInt getDefaultColor(String enchantmentId) {
+        Objects.requireNonNull(enchantmentId, "enchantmentId");
+        Integer color = DEFAULT_COLORS.get(enchantmentId);
+        if (color == null) {
+            color = autoColors.get(enchantmentId);
+        }
+        return color == null ? OptionalInt.empty() : OptionalInt.of(color);
+    }
+
+    /**
+     * Gives {@code enchantmentId} an auto color if it has no color at all,
+     * distinct from every color in use.
+     *
+     * @return {@code true} if a new auto color was assigned
+     */
+    public synchronized boolean ensureColor(String enchantmentId) {
+        Objects.requireNonNull(enchantmentId, "enchantmentId");
+        if (colors.containsKey(enchantmentId) || autoColors.containsKey(enchantmentId)) {
+            return false;
+        }
+        Set<Integer> used = new HashSet<>(colors.values());
+        used.addAll(autoColors.values());
+        autoColors.put(enchantmentId, AutoColorGenerator.generate(enchantmentId, used));
+        return true;
+    }
+
+    /** Sets a stored auto color (for example when loading the config file). */
+    public void setAutoColor(String enchantmentId, int rgb) {
+        Objects.requireNonNull(enchantmentId, "enchantmentId");
+        if (rgb < 0x000000 || rgb > 0xFFFFFF) {
+            throw new IllegalArgumentException("RGB color must be between 0x000000 and 0xFFFFFF");
+        }
+        autoColors.put(enchantmentId, rgb);
+    }
+
+    /** Returns a read-only view of the auto colors. */
+    public Map<String, Integer> getAutoColors() {
+        return Collections.unmodifiableMap(autoColors);
     }
 
     public void setColor(String enchantmentId, int rgb) {
@@ -100,7 +152,11 @@ public final class EnchantmentColorRegistry {
         colors.put(enchantmentId, rgb);
     }
 
-    /** Restores the default color of one enchantment (or removes it if it has none). */
+    /**
+     * Restores the default color of one enchantment. For an enchantment
+     * without a built-in default, this drops the override so its auto color
+     * applies again.
+     */
     public void resetColor(String enchantmentId) {
         Objects.requireNonNull(enchantmentId, "enchantmentId");
         Integer defaultColor = DEFAULT_COLORS.get(enchantmentId);
@@ -111,10 +167,11 @@ public final class EnchantmentColorRegistry {
         }
     }
 
-    /** Restores every default color and drops all other entries. */
+    /** Restores every default color and drops all overrides and auto colors. */
     public void resetAll() {
         colors.clear();
         colors.putAll(DEFAULT_COLORS);
+        autoColors.clear();
     }
 
     /** Returns a read-only view of the current colors. */

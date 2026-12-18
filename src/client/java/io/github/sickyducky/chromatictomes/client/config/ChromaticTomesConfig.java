@@ -6,8 +6,10 @@ import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Collections;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.function.BiConsumer;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
@@ -21,18 +23,33 @@ import org.slf4j.LoggerFactory;
 import io.github.sickyducky.chromatictomes.client.book.BookAppearance;
 import io.github.sickyducky.chromatictomes.util.EnchantmentColorRegistry;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.core.Registry;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.item.enchantment.Enchantment;
 
 /**
  * Client configuration stored in {@code config/chromatic_tomes.json}:
- * <pre>{"colors": {"minecraft:sharpness": "#E53935"}}</pre>
+ * <pre>{
+ *   "colors": {"minecraft:sharpness": "#E53935"},
+ *   "autoColors": {"somemod:frostbite": "#7FC8E8"}
+ * }</pre>
  *
- * <p>Only colors that differ from {@link EnchantmentColorRegistry#DEFAULT_COLORS}
- * are written. A missing or invalid file keeps the defaults.</p>
+ * <p>{@code colors} holds user overrides (only colors that differ from the
+ * default are written). {@code autoColors} holds the colors generated for
+ * enchantments without a built-in default, so they stay the same between
+ * sessions. User overrides win over auto colors. A missing or invalid file
+ * keeps the defaults.</p>
  */
 public final class ChromaticTomesConfig {
     private static final Logger LOGGER = LoggerFactory.getLogger("chromatic_tomes");
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final String FILE_NAME = "chromatic_tomes.json";
+
+    /** Display names of the enchantments of the last world joined, by id. */
+    private static volatile Map<String, Component> worldEnchantmentNames = Map.of();
 
     private ChromaticTomesConfig() {
     }
@@ -41,7 +58,7 @@ public final class ChromaticTomesConfig {
         return FabricLoader.getInstance().getConfigDir().resolve(FILE_NAME);
     }
 
-    /** Loads overrides from disk into the shared registry. */
+    /** Loads overrides and auto colors from disk into the shared registry. */
     public static void load() {
         EnchantmentColorRegistry registry = BookAppearance.colorRegistry();
         registry.resetAll();
@@ -49,17 +66,13 @@ public final class ChromaticTomesConfig {
         if (Files.exists(path)) {
             try (Reader reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
                 JsonElement root = JsonParser.parseReader(reader);
-                if (root.isJsonObject() && root.getAsJsonObject().get("colors") instanceof JsonObject colors) {
-                    for (Map.Entry<String, JsonElement> entry : colors.entrySet()) {
-                        Integer rgb = parseColor(entry.getValue());
-                        if (rgb == null) {
-                            LOGGER.warn("[Chromatic Tomes] Ignoring invalid color for {} in {}: {}", entry.getKey(), FILE_NAME, entry.getValue());
-                        } else {
-                            registry.setColor(entry.getKey(), rgb);
-                        }
-                    }
+                if (root.isJsonObject()) {
+                    JsonObject object = root.getAsJsonObject();
+                    // Auto colors first, so they never count as user overrides.
+                    readColors(object, "autoColors", registry::setAutoColor);
+                    readColors(object, "colors", registry::setColor);
                 } else {
-                    LOGGER.warn("[Chromatic Tomes] {} has no \"colors\" object, using default colors", FILE_NAME);
+                    LOGGER.warn("[Chromatic Tomes] {} is not a JSON object, using default colors", FILE_NAME);
                 }
             } catch (Exception e) {
                 LOGGER.warn("[Chromatic Tomes] Could not read {}, using default colors", path, e);
@@ -68,17 +81,42 @@ public final class ChromaticTomesConfig {
         BookAppearance.clearCache();
     }
 
-    /** Writes the shared registry's non-default colors to disk. */
-    public static void save() {
-        JsonObject colors = new JsonObject();
-        Map<String, Integer> sorted = new TreeMap<>(BookAppearance.colorRegistry().getColors());
-        for (Map.Entry<String, Integer> entry : sorted.entrySet()) {
-            if (!entry.getValue().equals(EnchantmentColorRegistry.DEFAULT_COLORS.get(entry.getKey()))) {
-                colors.addProperty(entry.getKey(), String.format("#%06X", entry.getValue()));
+    private static void readColors(JsonObject root, String key, BiConsumer<String, Integer> setter) {
+        JsonElement element = root.get(key);
+        if (element == null) {
+            return;
+        }
+        if (!(element instanceof JsonObject colors)) {
+            LOGGER.warn("[Chromatic Tomes] \"{}\" in {} is not an object, ignoring it", key, FILE_NAME);
+            return;
+        }
+        for (Map.Entry<String, JsonElement> entry : colors.entrySet()) {
+            Integer rgb = parseColor(entry.getValue());
+            if (rgb == null) {
+                LOGGER.warn("[Chromatic Tomes] Ignoring invalid color for {} in {}: {}", entry.getKey(), FILE_NAME, entry.getValue());
+            } else {
+                setter.accept(entry.getKey(), rgb);
             }
+        }
+    }
+
+    /** Writes the shared registry's overrides and auto colors to disk. */
+    public static synchronized void save() {
+        EnchantmentColorRegistry registry = BookAppearance.colorRegistry();
+        JsonObject colors = new JsonObject();
+        for (Map.Entry<String, Integer> entry : new TreeMap<>(registry.getColors()).entrySet()) {
+            var defaultColor = registry.getDefaultColor(entry.getKey());
+            if (defaultColor.isEmpty() || defaultColor.getAsInt() != entry.getValue()) {
+                colors.addProperty(entry.getKey(), toHex(entry.getValue()));
+            }
+        }
+        JsonObject autoColors = new JsonObject();
+        for (Map.Entry<String, Integer> entry : new TreeMap<>(registry.getAutoColors()).entrySet()) {
+            autoColors.addProperty(entry.getKey(), toHex(entry.getValue()));
         }
         JsonObject root = new JsonObject();
         root.add("colors", colors);
+        root.add("autoColors", autoColors);
         Path path = path();
         try {
             Files.createDirectories(path.getParent());
@@ -89,6 +127,41 @@ public final class ChromaticTomesConfig {
             LOGGER.warn("[Chromatic Tomes] Could not write {}", path, e);
         }
         BookAppearance.clearCache();
+    }
+
+    /**
+     * Called when joining a world: gives an auto color to every enchantment of
+     * the world's registry that has none (in id order, so the result is
+     * stable), saves once if anything changed, and remembers the names for
+     * the config screen.
+     */
+    public static void onJoinWorld(RegistryAccess registryAccess) {
+        Registry<Enchantment> enchantments = registryAccess.lookupOrThrow(Registries.ENCHANTMENT);
+        EnchantmentColorRegistry registry = BookAppearance.colorRegistry();
+        Map<String, Component> names = new TreeMap<>();
+        for (Map.Entry<ResourceKey<Enchantment>, Enchantment> entry : enchantments.entrySet()) {
+            names.put(entry.getKey().identifier().toString(), entry.getValue().description());
+        }
+        boolean changed = false;
+        for (String id : names.keySet()) {
+            if (registry.ensureColor(id)) {
+                changed = true;
+                LOGGER.info("[Chromatic Tomes] Assigned auto color {} to {}", toHex(registry.getColorForEnchantment(id).orElse(0)), id);
+            }
+        }
+        worldEnchantmentNames = Collections.unmodifiableMap(names);
+        if (changed) {
+            save();
+        }
+    }
+
+    /** Display names of the enchantments of the last world joined, by id (sorted). */
+    public static Map<String, Component> worldEnchantmentNames() {
+        return worldEnchantmentNames;
+    }
+
+    private static String toHex(int rgb) {
+        return String.format("#%06X", rgb & 0xFFFFFF);
     }
 
     private static Integer parseColor(JsonElement value) {

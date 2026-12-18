@@ -23,13 +23,22 @@ public final class EnchantmentAnalyzer {
     }
 
     /**
-     * Determines whether the provided stack represents an enchanted book.
+     * Determines whether the provided stack represents an enchanted book: the
+     * vanilla enchanted book, or any other item (for example a modded book)
+     * that stores enchantments.
      *
      * @param stack the stack to inspect
      * @return {@code true} when the stack is an enchanted book item
      */
     public static boolean isEnchantedBook(ItemStack stack) {
-        return stack != null && !stack.isEmpty() && stack.getItem() == Items.ENCHANTED_BOOK;
+        if (stack == null || stack.isEmpty()) {
+            return false;
+        }
+        if (stack.getItem() == Items.ENCHANTED_BOOK) {
+            return true;
+        }
+        ItemEnchantments stored = stack.get(DataComponents.STORED_ENCHANTMENTS);
+        return stored != null && !stored.isEmpty();
     }
 
     /**
@@ -43,9 +52,7 @@ public final class EnchantmentAnalyzer {
             return AnalysisResult.notEnchantedBook();
         }
 
-        ItemEnchantments enchantments = stack.getItem() == Items.ENCHANTED_BOOK
-            ? stack.getOrDefault(DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY)
-            : stack.getEnchantments();
+        ItemEnchantments enchantments = stack.getOrDefault(DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY);
         List<EnchantmentInfo> analyzedEnchantments = new ArrayList<>();
         boolean hasCurse = false;
 

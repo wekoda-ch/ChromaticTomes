@@ -2,6 +2,7 @@ package io.github.sickyducky.chromatictomes.client.book;
 
 import java.util.OptionalInt;
 
+import io.github.sickyducky.chromatictomes.client.config.ChromaticTomesConfig;
 import io.github.sickyducky.chromatictomes.util.BookAnalysisCache;
 import io.github.sickyducky.chromatictomes.util.BookColorResolver;
 import io.github.sickyducky.chromatictomes.util.EnchantmentAnalyzer;
@@ -40,7 +41,7 @@ public final class BookAppearance {
         if (!EnchantmentAnalyzer.isEnchantedBook(stack)) {
             return VANILLA_TIER;
         }
-        EnchantmentAnalyzer.AnalysisResult analysis = ANALYSIS_CACHE.getAnalysis(stack);
+        EnchantmentAnalyzer.AnalysisResult analysis = analysis(stack);
         if (COLOR_RESOLVER.resolveColor(analysis).isEmpty()) {
             return VANILLA_TIER;
         }
@@ -57,8 +58,27 @@ public final class BookAppearance {
         if (!EnchantmentAnalyzer.isEnchantedBook(stack)) {
             return -1;
         }
-        OptionalInt color = COLOR_RESOLVER.resolveColor(ANALYSIS_CACHE.getAnalysis(stack));
+        OptionalInt color = COLOR_RESOLVER.resolveColor(analysis(stack));
         return color.isPresent() ? ARGB.opaque(color.getAsInt()) : -1;
+    }
+
+    /**
+     * Returns the cached analysis, first giving an auto color to any
+     * enchantment that has none yet (fallback for enchantments not seen when
+     * joining the world). New auto colors are saved to the config file.
+     */
+    private static EnchantmentAnalyzer.AnalysisResult analysis(ItemStack stack) {
+        EnchantmentAnalyzer.AnalysisResult analysis = ANALYSIS_CACHE.getAnalysis(stack);
+        boolean assigned = false;
+        for (EnchantmentAnalyzer.EnchantmentInfo enchantment : analysis.enchantments()) {
+            if (!"unknown".equals(enchantment.id()) && COLOR_REGISTRY.ensureColor(enchantment.id())) {
+                assigned = true;
+            }
+        }
+        if (assigned) {
+            ChromaticTomesConfig.save();
+        }
+        return analysis;
     }
 
     /** Clears cached analyses, for example after a resource reload. */
