@@ -21,6 +21,7 @@ public final class OklabColorMixer {
         double sumL = 0.0;
         double sumA = 0.0;
         double sumB = 0.0;
+        double sumChroma = 0.0;
 
         for (int rgb : rgbColors) {
             validateRgb(rgb);
@@ -40,15 +41,29 @@ public final class OklabColorMixer {
             double m_ = Math.cbrt(m);
             double s_ = Math.cbrt(s);
 
-            sumL += 0.2104542553 * l_ + 0.7936177850 * m_ - 0.0040720468 * s_;
-            sumA += 1.9779984951 * l_ - 2.4285922050 * m_ + 0.4505937099 * s_;
-            sumB += 0.0259040371 * l_ + 0.7827717662 * m_ - 0.8086757660 * s_;
+            double okL = 0.2104542553 * l_ + 0.7936177850 * m_ - 0.0040720468 * s_;
+            double okA = 1.9779984951 * l_ - 2.4285922050 * m_ + 0.4505937099 * s_;
+            double okB = 0.0259040371 * l_ + 0.7827717662 * m_ - 0.8086757660 * s_;
+            sumL += okL;
+            sumA += okA;
+            sumB += okB;
+            sumChroma += Math.hypot(okA, okB);
         }
 
         double count = rgbColors.length;
         double mixedL = sumL / count;
         double mixedA = sumA / count;
         double mixedB = sumB / count;
+
+        // Keep the vividness: averaging a/b pulls distant hues toward gray, so
+        // restore the average chroma of the inputs while keeping the averaged
+        // hue and lightness. Perfectly opposite colors (no hue left) stay as is.
+        double mixedChroma = Math.hypot(mixedA, mixedB);
+        if (mixedChroma > 1.0e-4) {
+            double scale = (sumChroma / count) / mixedChroma;
+            mixedA *= scale;
+            mixedB *= scale;
+        }
 
         double l_ = mixedL + 0.3963377774 * mixedA + 0.2158037573 * mixedB;
         double m_ = mixedL - 0.1055613458 * mixedA - 0.0638541728 * mixedB;
