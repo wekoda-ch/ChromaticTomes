@@ -48,6 +48,12 @@ public final class ChromaticTomesConfig {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final String FILE_NAME = "chromatic_tomes.json";
 
+    /**
+     * Compatibility with other mods: auto colors for modded enchantments and
+     * Chromatic covers for modded books. Saved as {@code modCompatibility}.
+     */
+    private static volatile boolean modCompatibility = true;
+
     /** Display names of the enchantments of the last world joined, by id. */
     private static volatile Map<String, Component> worldEnchantmentNames = Map.of();
 
@@ -62,12 +68,19 @@ public final class ChromaticTomesConfig {
     public static void load() {
         EnchantmentColorRegistry registry = BookAppearance.colorRegistry();
         registry.resetAll();
+        modCompatibility = true;
         Path path = path();
         if (Files.exists(path)) {
             try (Reader reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
                 JsonElement root = JsonParser.parseReader(reader);
                 if (root.isJsonObject()) {
                     JsonObject object = root.getAsJsonObject();
+                    JsonElement compat = object.get("modCompatibility");
+                    if (compat != null && compat.isJsonPrimitive() && compat.getAsJsonPrimitive().isBoolean()) {
+                        modCompatibility = compat.getAsBoolean();
+                    } else if (compat != null) {
+                        LOGGER.warn("[Chromatic Tomes] modCompatibility in {} is not true/false, using true", FILE_NAME);
+                    }
                     // Auto colors first, so they never count as user overrides.
                     readColors(object, "autoColors", registry::setAutoColor);
                     readColors(object, "colors", registry::setColor);
@@ -115,6 +128,7 @@ public final class ChromaticTomesConfig {
             autoColors.addProperty(entry.getKey(), toHex(entry.getValue()));
         }
         JsonObject root = new JsonObject();
+        root.addProperty("modCompatibility", modCompatibility);
         root.add("colors", colors);
         root.add("autoColors", autoColors);
         Path path = path();
@@ -136,6 +150,7 @@ public final class ChromaticTomesConfig {
      * the config screen.
      */
     public static void onJoinWorld(RegistryAccess registryAccess) {
+        // Names are kept for the config screen either way; colors only when compatibility is on.
         Registry<Enchantment> enchantments = registryAccess.lookupOrThrow(Registries.ENCHANTMENT);
         EnchantmentColorRegistry registry = BookAppearance.colorRegistry();
         Map<String, Component> names = new TreeMap<>();
@@ -144,7 +159,7 @@ public final class ChromaticTomesConfig {
         }
         boolean changed = false;
         for (String id : names.keySet()) {
-            if (registry.ensureColor(id)) {
+            if (isAllowed(id) && registry.ensureColor(id)) {
                 changed = true;
                 LOGGER.info("[Chromatic Tomes] Assigned auto color {} to {}", toHex(registry.getColorForEnchantment(id).orElse(0)), id);
             }
@@ -153,6 +168,20 @@ public final class ChromaticTomesConfig {
         if (changed) {
             save();
         }
+    }
+
+    public static boolean modCompatibility() {
+        return modCompatibility;
+    }
+
+    /** Changes the flag in memory; call {@link #save()} to write it. */
+    public static void setModCompatibility(boolean enabled) {
+        modCompatibility = enabled;
+    }
+
+    /** Whether an enchantment id is taken into account: vanilla always, others only with compatibility on. */
+    public static boolean isAllowed(String enchantmentId) {
+        return modCompatibility || enchantmentId.startsWith("minecraft:");
     }
 
     /** Display names of the enchantments of the last world joined, by id (sorted). */

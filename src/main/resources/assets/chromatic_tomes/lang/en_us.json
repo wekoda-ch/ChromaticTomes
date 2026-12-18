@@ -1,5 +1,7 @@
 {
   "chromatic_tomes.config.title": "Chromatic Tomes",
   "chromatic_tomes.config.category.colors": "Enchantment colors",
-  "chromatic_tomes.config.category.modded": "Modded enchantments"
+  "chromatic_tomes.config.category.modded": "Modded enchantments",
+  "chromatic_tomes.config.mod_compatibility": "Compatibility with other mods",
+  "chromatic_tomes.config.mod_compatibility.tooltip": "On: enchantments from other mods get a color, and enchanted books from other mods that use the vanilla texture get Chromatic covers. Off: only vanilla enchantments count; modded books keep their own look."
 }

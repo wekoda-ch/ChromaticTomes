@@ -1,5 +1,7 @@
 package io.github.sickyducky.chromatictomes.client.book;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.OptionalInt;
 
 import io.github.sickyducky.chromatictomes.client.config.ChromaticTomesConfig;
@@ -78,6 +80,7 @@ public final class BookAppearance {
             return true;
         }
         return ModdedBookModels.hasModdedBookItems()
+            && ChromaticTomesConfig.modCompatibility()
             && stack.has(DataComponents.STORED_ENCHANTMENTS)
             && ModdedBookModels.isModdedBookItem(BuiltInRegistries.ITEM.getKey(stack.getItem()))
             && EnchantmentAnalyzer.isEnchantedBook(stack);
@@ -87,9 +90,17 @@ public final class BookAppearance {
      * Returns the cached analysis, first giving an auto color to any
      * enchantment that has none yet (fallback for enchantments not seen when
      * joining the world). New auto colors are saved to the config file.
+     *
+     * <p>With compatibility with other mods turned off, enchantments outside
+     * the {@code minecraft} namespace are dropped from the analysis: they get
+     * no auto color and count neither for the color nor for the thickness, so
+     * a book with only modded enchantments keeps its original model.</p>
      */
     private static EnchantmentAnalyzer.AnalysisResult analysis(ItemStack stack) {
         EnchantmentAnalyzer.AnalysisResult analysis = ANALYSIS_CACHE.getAnalysis(stack);
+        if (!ChromaticTomesConfig.modCompatibility()) {
+            return vanillaOnly(analysis);
+        }
         boolean assigned = false;
         for (EnchantmentAnalyzer.EnchantmentInfo enchantment : analysis.enchantments()) {
             if (!"unknown".equals(enchantment.id()) && COLOR_REGISTRY.ensureColor(enchantment.id())) {
@@ -100,6 +111,26 @@ public final class BookAppearance {
             ChromaticTomesConfig.save();
         }
         return analysis;
+    }
+
+    private static EnchantmentAnalyzer.AnalysisResult vanillaOnly(EnchantmentAnalyzer.AnalysisResult analysis) {
+        boolean allVanilla = true;
+        for (EnchantmentAnalyzer.EnchantmentInfo enchantment : analysis.enchantments()) {
+            if (!ChromaticTomesConfig.isAllowed(enchantment.id())) {
+                allVanilla = false;
+                break;
+            }
+        }
+        if (allVanilla) {
+            return analysis;
+        }
+        List<EnchantmentAnalyzer.EnchantmentInfo> vanilla = new ArrayList<>();
+        for (EnchantmentAnalyzer.EnchantmentInfo enchantment : analysis.enchantments()) {
+            if (ChromaticTomesConfig.isAllowed(enchantment.id())) {
+                vanilla.add(enchantment);
+            }
+        }
+        return new EnchantmentAnalyzer.AnalysisResult(analysis.enchantedBook(), List.copyOf(vanilla), analysis.curse());
     }
 
     /** Clears cached analyses, for example after a resource reload. */
