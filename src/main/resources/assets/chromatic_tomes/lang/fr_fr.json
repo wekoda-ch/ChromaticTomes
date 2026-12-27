@@ -1,7 +1,0 @@
-{
-  "chromatic_tomes.config.title": "Chromatic Tomes",
-  "chromatic_tomes.config.category.colors": "Couleurs des enchantements",
-  "chromatic_tomes.config.category.modded": "Enchantements moddés",
-  "chromatic_tomes.config.mod_compatibility": "Compatibilité avec les autres mods",
-  "chromatic_tomes.config.mod_compatibility.tooltip": "Activé : les enchantements des autres mods reçoivent une couleur, et les livres enchantés des autres mods qui utilisent la texture vanilla prennent les couvertures Chromatic. Désactivé : seuls les enchantements vanilla comptent ; les livres moddés gardent leur apparence."
-}
