@@ -130,7 +130,7 @@ public final class BookAppearance {
                 vanilla.add(enchantment);
             }
         }
-        return new EnchantmentAnalyzer.AnalysisResult(analysis.enchantedBook(), List.copyOf(vanilla), analysis.curse());
+        return new EnchantmentAnalyzer.AnalysisResult(analysis.enchantedBook(), List.copyOf(vanilla));
     }
 
     /** Clears cached analyses, for example after a resource reload. */
