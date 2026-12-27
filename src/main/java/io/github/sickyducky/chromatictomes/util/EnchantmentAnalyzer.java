@@ -59,11 +59,20 @@ public final class EnchantmentAnalyzer {
             analyzedEnchantments.add(new EnchantmentInfo(
                 extractEnchantmentId(entry.getKey()),
                 entry.getIntValue(),
-                entry.getKey().is(EnchantmentTags.CURSE)
+                isCurse(entry.getKey())
             ));
         }
 
         return new AnalysisResult(true, List.copyOf(analyzedEnchantments));
+    }
+
+    private static boolean isCurse(Holder<Enchantment> holder) {
+        try {
+            return holder.is(EnchantmentTags.CURSE);
+        } catch (IllegalStateException e) {
+            // Tags are not loaded yet, for example a book built by another mod outside a world.
+            return false;
+        }
     }
 
     private static String extractEnchantmentId(Holder<Enchantment> holder) {

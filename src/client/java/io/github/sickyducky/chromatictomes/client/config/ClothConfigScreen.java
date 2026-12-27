@@ -29,7 +29,7 @@ final class ClothConfigScreen {
         ConfigBuilder builder = ConfigBuilder.create()
             .setParentScreen(parent)
             .setTitle(Component.translatable("chromatic_tomes.config.title"))
-            .setSavingRunnable(ChromaticTomesConfig::save);
+            .setSavingRunnable(ChromaticTomesConfig::saveFromScreen);
         ConfigEntryBuilder entries = builder.entryBuilder();
         Map<String, Component> worldNames = ChromaticTomesConfig.worldEnchantmentNames();
 
@@ -47,10 +47,10 @@ final class ClothConfigScreen {
             .setSaveConsumer(ChromaticTomesConfig::setModCompatibility)
             .build());
 
-        // Every non-vanilla enchantment that has a color, plus those of the current world.
+        // Every non-vanilla enchantment that has a color. Those without one (compatibility off)
+        // are left out: saving the screen would store a placeholder color for them.
         TreeSet<String> modded = new TreeSet<>(registry.getAutoColors().keySet());
         modded.addAll(registry.getColors().keySet());
-        modded.addAll(worldNames.keySet());
         modded.removeAll(EnchantmentColorRegistry.DEFAULT_COLORS.keySet());
         if (!modded.isEmpty()) {
             List<AbstractConfigListEntry> moddedEntries = new ArrayList<>();

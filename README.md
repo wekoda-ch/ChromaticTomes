@@ -12,9 +12,12 @@ A Fabric mod that makes enchanted books recognizable at a glance.
 
 > **This mod is vibe coded:** it was made with the help of AI.
 
-## Setup
+## Requirements
 
-For setup instructions, please see the [Fabric Documentation page](https://docs.fabricmc.net/develop/getting-started/creating-a-project#setting-up) related to the IDE that you are using.
+- Minecraft 26.4.1 with Fabric Loader and Fabric API.
+- Optional: Mod Menu and Cloth Config, both needed for the config screen. Without them, colors can be edited in `config/chromatic_tomes.json`.
+
+The mod is client-side only: servers do not need it.
 
 ## License
 

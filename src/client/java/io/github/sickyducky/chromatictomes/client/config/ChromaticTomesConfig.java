@@ -6,6 +6,8 @@ import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.Map;
 import java.util.TreeMap;
@@ -70,6 +72,7 @@ public final class ChromaticTomesConfig {
         registry.resetAll();
         modCompatibility = true;
         Path path = path();
+        boolean unreadable = false;
         if (Files.exists(path)) {
             try (Reader reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
                 JsonElement root = JsonParser.parseReader(reader);
@@ -86,12 +89,28 @@ public final class ChromaticTomesConfig {
                     readColors(object, "colors", registry::setColor);
                 } else {
                     LOGGER.warn("[Chromatic Tomes] {} is not a JSON object, using default colors", FILE_NAME);
+                    unreadable = true;
                 }
             } catch (Exception e) {
                 LOGGER.warn("[Chromatic Tomes] Could not read {}, using default colors", path, e);
+                unreadable = true;
             }
         }
+        if (unreadable) {
+            backUp(path);
+        }
         BookAppearance.clearCache();
+    }
+
+    /** Keeps a copy of a file that could not be read: the next save would erase the user's colors. */
+    private static void backUp(Path path) {
+        Path backup = path.resolveSibling(FILE_NAME + ".bak");
+        try {
+            Files.copy(path, backup, StandardCopyOption.REPLACE_EXISTING);
+            LOGGER.warn("[Chromatic Tomes] The unreadable file was copied to {}", backup);
+        } catch (IOException e) {
+            LOGGER.warn("[Chromatic Tomes] Could not copy {} to {}", path, backup, e);
+        }
     }
 
     private static void readColors(JsonObject root, String key, BiConsumer<String, Integer> setter) {
@@ -134,9 +153,12 @@ public final class ChromaticTomesConfig {
         Path path = path();
         try {
             Files.createDirectories(path.getParent());
-            try (Writer writer = Files.newBufferedWriter(path, StandardCharsets.UTF_8)) {
+            // Write next to the file, then swap, so a crash never leaves a half-written config.
+            Path temporary = path.resolveSibling(FILE_NAME + ".tmp");
+            try (Writer writer = Files.newBufferedWriter(temporary, StandardCharsets.UTF_8)) {
                 GSON.toJson(root, writer);
             }
+            Files.move(temporary, path, StandardCopyOption.REPLACE_EXISTING);
         } catch (IOException e) {
             LOGGER.warn("[Chromatic Tomes] Could not write {}", path, e);
         }
@@ -152,22 +174,38 @@ public final class ChromaticTomesConfig {
     public static void onJoinWorld(RegistryAccess registryAccess) {
         // Names are kept for the config screen either way; colors only when compatibility is on.
         Registry<Enchantment> enchantments = registryAccess.lookupOrThrow(Registries.ENCHANTMENT);
-        EnchantmentColorRegistry registry = BookAppearance.colorRegistry();
         Map<String, Component> names = new TreeMap<>();
         for (Map.Entry<ResourceKey<Enchantment>, Enchantment> entry : enchantments.entrySet()) {
             names.put(entry.getKey().identifier().toString(), entry.getValue().description());
         }
+        worldEnchantmentNames = Collections.unmodifiableMap(names);
+        if (assignAutoColors(names.keySet())) {
+            save();
+        }
+    }
+
+    /**
+     * Gives an auto color to each of these enchantments that has no color and
+     * is taken into account (see {@link #isAllowed}).
+     *
+     * @return whether anything changed; call {@link #save()} to write it
+     */
+    public static boolean assignAutoColors(Collection<String> enchantmentIds) {
+        EnchantmentColorRegistry registry = BookAppearance.colorRegistry();
         boolean changed = false;
-        for (String id : names.keySet()) {
+        for (String id : enchantmentIds) {
             if (isAllowed(id) && registry.ensureColor(id)) {
                 changed = true;
                 LOGGER.info("[Chromatic Tomes] Assigned auto color {} to {}", toHex(registry.getColorForEnchantment(id).orElse(0)), id);
             }
         }
-        worldEnchantmentNames = Collections.unmodifiableMap(names);
-        if (changed) {
-            save();
-        }
+        return changed;
+    }
+
+    /** Saves the config screen: compatibility may just have been turned on, so colors may be missing. */
+    static void saveFromScreen() {
+        assignAutoColors(worldEnchantmentNames.keySet());
+        save();
     }
 
     public static boolean modCompatibility() {

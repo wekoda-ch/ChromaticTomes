@@ -2,10 +2,11 @@ package io.github.sickyducky.chromatictomes.client.book;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.OptionalInt;
+import java.util.concurrent.ConcurrentHashMap;
 
 import io.github.sickyducky.chromatictomes.client.config.ChromaticTomesConfig;
-import io.github.sickyducky.chromatictomes.util.BookAnalysisCache;
 import io.github.sickyducky.chromatictomes.util.BookColorResolver;
 import io.github.sickyducky.chromatictomes.util.EnchantmentAnalyzer;
 import io.github.sickyducky.chromatictomes.util.EnchantmentColorRegistry;
@@ -14,19 +15,28 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.util.ARGB;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.ItemEnchantments;
 
 /**
  * Client-side entry point used by the item model system to decide how an
  * enchanted book looks.
  *
- * <p>It only delegates to the existing analysis and color logic, so the
- * rendering side never analyzes enchantments itself.</p>
+ * <p>It delegates to the analysis and color logic, and caches the final look
+ * (tier and color), because the game asks for it for every visible book on
+ * every frame.</p>
  */
 public final class BookAppearance {
     /** Tier returned when the vanilla book must be used. */
     public static final int VANILLA_TIER = 0;
 
-    private static final BookAnalysisCache ANALYSIS_CACHE = new BookAnalysisCache();
+    private static final int MAX_CACHED_LOOKS = 1024;
+    private static final Look VANILLA_LOOK = new Look(VANILLA_TIER, -1);
+
+    /**
+     * Keyed by the stored enchantments component, which is immutable and
+     * compares by value (ItemStack does not). Bounded: emptied when full.
+     */
+    private static final Map<ItemEnchantments, Look> LOOKS = new ConcurrentHashMap<>();
     private static final EnchantmentColorRegistry COLOR_REGISTRY = new EnchantmentColorRegistry();
     private static final BookColorResolver COLOR_RESOLVER = new BookColorResolver(COLOR_REGISTRY);
 
@@ -43,16 +53,7 @@ public final class BookAppearance {
      * {@link #VANILLA_TIER} when no custom appearance applies.
      */
     public static int tier(ItemStack stack) {
-        if (!isBookItem(stack)) {
-            return VANILLA_TIER;
-        }
-        EnchantmentAnalyzer.AnalysisResult analysis = analysis(stack);
-        if (COLOR_RESOLVER.resolveColor(analysis).isEmpty()) {
-            return VANILLA_TIER;
-        }
-        return analysis.thicknessCategory()
-            .map(category -> category.ordinal() + 1)
-            .orElse(VANILLA_TIER);
+        return look(stack).tier();
     }
 
     /**
@@ -60,11 +61,35 @@ public final class BookAppearance {
      * when no color is configured.
      */
     public static int coverColor(ItemStack stack) {
+        return look(stack).color();
+    }
+
+    private static Look look(ItemStack stack) {
         if (!isBookItem(stack)) {
-            return -1;
+            return VANILLA_LOOK;
         }
-        OptionalInt color = COLOR_RESOLVER.resolveColor(analysis(stack));
-        return color.isPresent() ? ARGB.opaque(color.getAsInt()) : -1;
+        ItemEnchantments key = stack.getOrDefault(DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY);
+        Look look = LOOKS.get(key);
+        if (look == null) {
+            look = computeLook(stack);
+            if (LOOKS.size() >= MAX_CACHED_LOOKS) {
+                LOOKS.clear();
+            }
+            LOOKS.put(key, look);
+        }
+        return look;
+    }
+
+    private static Look computeLook(ItemStack stack) {
+        EnchantmentAnalyzer.AnalysisResult analysis = analysis(stack);
+        OptionalInt color = COLOR_RESOLVER.resolveColor(analysis);
+        if (color.isEmpty()) {
+            return VANILLA_LOOK;
+        }
+        int tier = analysis.thicknessCategory()
+            .map(category -> category.ordinal() + 1)
+            .orElse(VANILLA_TIER);
+        return new Look(tier, ARGB.opaque(color.getAsInt()));
     }
 
     /**
@@ -87,9 +112,9 @@ public final class BookAppearance {
     }
 
     /**
-     * Returns the cached analysis, first giving an auto color to any
-     * enchantment that has none yet (fallback for enchantments not seen when
-     * joining the world). New auto colors are saved to the config file.
+     * Returns the analysis, first giving an auto color to any enchantment that
+     * has none yet (fallback for enchantments not seen when joining the
+     * world). New auto colors are saved to the config file.
      *
      * <p>With compatibility with other mods turned off, enchantments outside
      * the {@code minecraft} namespace are dropped from the analysis: they get
@@ -97,33 +122,23 @@ public final class BookAppearance {
      * a book with only modded enchantments keeps its original model.</p>
      */
     private static EnchantmentAnalyzer.AnalysisResult analysis(ItemStack stack) {
-        EnchantmentAnalyzer.AnalysisResult analysis = ANALYSIS_CACHE.getAnalysis(stack);
+        EnchantmentAnalyzer.AnalysisResult analysis = EnchantmentAnalyzer.analyze(stack);
         if (!ChromaticTomesConfig.modCompatibility()) {
             return vanillaOnly(analysis);
         }
-        boolean assigned = false;
+        List<String> ids = new ArrayList<>();
         for (EnchantmentAnalyzer.EnchantmentInfo enchantment : analysis.enchantments()) {
-            if (!"unknown".equals(enchantment.id()) && COLOR_REGISTRY.ensureColor(enchantment.id())) {
-                assigned = true;
+            if (!"unknown".equals(enchantment.id())) {
+                ids.add(enchantment.id());
             }
         }
-        if (assigned) {
+        if (ChromaticTomesConfig.assignAutoColors(ids)) {
             ChromaticTomesConfig.save();
         }
         return analysis;
     }
 
     private static EnchantmentAnalyzer.AnalysisResult vanillaOnly(EnchantmentAnalyzer.AnalysisResult analysis) {
-        boolean allVanilla = true;
-        for (EnchantmentAnalyzer.EnchantmentInfo enchantment : analysis.enchantments()) {
-            if (!ChromaticTomesConfig.isAllowed(enchantment.id())) {
-                allVanilla = false;
-                break;
-            }
-        }
-        if (allVanilla) {
-            return analysis;
-        }
         List<EnchantmentAnalyzer.EnchantmentInfo> vanilla = new ArrayList<>();
         for (EnchantmentAnalyzer.EnchantmentInfo enchantment : analysis.enchantments()) {
             if (ChromaticTomesConfig.isAllowed(enchantment.id())) {
@@ -133,8 +148,15 @@ public final class BookAppearance {
         return new EnchantmentAnalyzer.AnalysisResult(analysis.enchantedBook(), List.copyOf(vanilla));
     }
 
-    /** Clears cached analyses, for example after a resource reload. */
+    /**
+     * Forgets every cached look: after a color or setting change, when tags
+     * (which define the curses) are reloaded, and when leaving a world.
+     */
     public static void clearCache() {
-        ANALYSIS_CACHE.clear();
+        LOOKS.clear();
+    }
+
+    /** What a book looks like: its tier and its opaque ARGB cover color. */
+    private record Look(int tier, int color) {
     }
 }

@@ -1,6 +1,7 @@
 package io.github.sickyducky.chromatictomes.client;
 
 import io.github.sickyducky.chromatictomes.ChromaticTomes;
+import io.github.sickyducky.chromatictomes.client.book.BookAppearance;
 import io.github.sickyducky.chromatictomes.client.book.BookTierProperty;
 import io.github.sickyducky.chromatictomes.client.book.EnchantmentColorTintSource;
 import io.github.sickyducky.chromatictomes.client.book.ModdedBookModels;
@@ -8,6 +9,7 @@ import io.github.sickyducky.chromatictomes.client.config.ChromaticTomesConfig;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.model.loading.v1.ModelLoadingPlugin;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.CommonLifecycleEvents;
 import net.minecraft.client.core.registries.BuiltInClientRegistries;
 import net.minecraft.core.Registry;
 
@@ -27,5 +29,10 @@ public class ChromaticTomesClient implements ClientModInitializer {
 		// Give every enchantment of the joined world (modded ones included) a color.
 		ClientPlayConnectionEvents.JOIN.register((handler, sender, client) ->
 			ChromaticTomesConfig.onJoinWorld(handler.registryAccess()));
+
+		// Curses come from a tag, so a data pack reload can change them. Leaving a world
+		// drops its enchantments, so that the cache does not keep the old world in memory.
+		CommonLifecycleEvents.TAGS_LOADED.register((registries, client) -> BookAppearance.clearCache());
+		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> BookAppearance.clearCache());
 	}
 }

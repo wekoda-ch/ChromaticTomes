@@ -1,5 +1,6 @@
 {
   "chromatic_tomes.config.title": "Chromatic Tomes",
+  "chromatic_tomes.config.missing_cloth_config": "To change the colors in game, install the Cloth Config mod, then restart Minecraft. Without it, the mod still works, and colors can be edited in config/chromatic_tomes.json.",
   "chromatic_tomes.config.category.colors": "Enchantment colors",
   "chromatic_tomes.config.category.modded": "Modded enchantments",
   "chromatic_tomes.config.mod_compatibility": "Compatibility with other mods",
