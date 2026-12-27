@@ -3,7 +3,7 @@
 	"id": "chromatic_tomes",
 	"version": "${version}",
 	"name": "Chromatic Tomes",
-	"description": "Makes enchanted books recognizable at a glance.",
+	"description": "Makes enchanted books recognizable at a glance: each enchantment has its own color, blended on the cover, and higher levels make thicker books. Works with modded enchantments. This mod is vibe coded (made with AI).",
 	"authors": [
 		"SickyDucky"
 	],
